@@ -29,6 +29,7 @@ What It Does
 ## Technology Stack
 
 | Layer | Technologies |
+| --- | --- |
 | **Frontend** | React, TypeScript, Vite |
 | **Backend** | Python, FastAPI |
 | **Care-plan engine** | Python, structured extraction and validation |
@@ -113,7 +114,7 @@ No separately downloaded machine-learning model weights are required by the curr
 Clone the repository:
 
 ```bash
-git clone git clone https://github.com/bachu-sanjana/ZE2K26331_H2.git
+git clone https://github.com/bachu-sanjana/ZE2K26331_H2.git
 ```
 
 Navigate into the project:
@@ -321,9 +322,9 @@ The engine and backend test suites were independently executed successfully duri
 
 | Test suite    | Passed |
 | ------------- | -----: |
-| Engine tests  |     31 |
+| Engine tests  |     20 |
 | Backend tests |     11 |
-| Total         |     42 |
+| Total         |     31 |
 
 These results describe the local verification run. Re-run the commands above after installing the project in a new environment.
 
