@@ -1,335 +1,485 @@
-# ZENITH 2026 — Challenge H2: Discharge Summary to Patient-Understandable Care Plan
+# ZENITH'26 – HC-02
+Team ID: ZE2K26331
+Use Case ID: H2
 
-**Team ID:** `ZE2K26331`  
-**Repository:** [https://github.com/bachu-sanjana/ZE2K26331_H2](https://github.com/bachu-sanjana/ZE2K26331_H2)  
-**Track / Challenge:** Healthcare — `H2` / `HC-02` (Chandrapuri District Hospital scenario)  
-**Translation Language:** Telugu (`te`) alongside plain-language English (`en`)
+ZENITH'26 – HC-02 (H2): Discharge Summary to Patient-Understandable Care Plan
 
-> **Clinical Safety & Synthetic Data Notice:** All discharge summaries in the organiser pack are synthetic (with real generic and Indian brand drug names included as an approved exception). This platform is strictly **clinician-assisting, not clinician-replacing**: clinicians review and approve medical instructions, pharmacists separately verify dispensed packs and optional packaging photos, and every patient care sheet provides an emergency escalation path to **24-hour Hospital Casualty**.
+We built this clinician-assisting web application to turn hospital discharge summaries into clear, structured care plans in both English and Telugu. It helps hospital staff review medication schedules, check follow-up requirements, communicate discharge guidance, and prepare easy-to-read care sheets for patients. Because this tool only assists clinical staff and never replaces a doctor's or pharmacist's judgement, every generated care plan must be reviewed and approved by authorised medical personnel before it reaches a patient.
 
----
+1. Project Overview
 
-## 1. Problem Statement & Overview
+Hospital discharge summaries are usually packed with clinical shorthand, medical jargon, and abbreviations that are hard for patients and families to follow at home. Our workflow takes those raw summaries and breaks them down into practical, readable care instructions.
 
-Hospitals discharge patients with abbreviation-dense clinical summaries (e.g., `"T. Glycomet 500 BD PC x 1/12"`, dosage tables, tapers, split insulin regimens, `"STOP"` instructions, and follow-up dates). Families who struggle with medical jargon or English often miss doses or return with avoidable complications.
+What It Does
 
-This project converts any synthetic clinical discharge summary into a **faithful, plain-language, bilingual (English + Telugu `te`) care plan** without adding, dropping, or altering any medical instruction. It ships both:
+• Discharge summary intake and processing: Accepts raw discharge text, digital PDFs, or scanned images for extraction.
+• Structured medication extraction: Pulls out drug names, dosages, frequencies, durations, and stop instructions into a clean format.
+• Patient-friendly care-plan generation: Organises complex clinical notes into clear daily steps patients can follow.
+• English and Telugu care-plan support: Generates side-by-side or language-specific guidance in English and Telugu.
+• Faithfulness checks: Verifies extracted details against the source summary to prevent unsupported changes to medications or instructions.
+• Clinician and pharmacist review workflows: Requires authorised PIN-based sign-off before a care plan is finalised for patient use.
+• OCR support: Extracts text from uploaded documents and images using PDF parsing and optical character recognition.
+• Patient-facing audio assistance: Reads care instructions aloud in English and Telugu for patients who prefer listening over reading.
+• Printable A4 care sheets: Formats the approved plan into a clean A4 fridge sheet ready to print.
+• QR-based access: Generates QR codes so patients or caregivers can quickly pull up their care instructions.
+• QR-to-audio playback: Lets patients scan the QR code on their care sheet to immediately listen to spoken guidance explaining their doses, timing, and care instructions.
+• Backend API and web interface: Connects a FastAPI backend to an interactive React and TypeScript frontend.
 
-1. A **standalone competition engine** (`FULL_CODE/engine/`) that generates schema-validated `submission/H2_predictions.jsonl` with zero web-server dependency.
-2. A **full-stack clinical demo application** (`FULL_CODE/backend/` + `FULL_CODE/frontend/`) supporting text/PDF/image intake (with browser OCR), role-separated clinician approval and pharmacist packaging verification, printable 2-sided A4 English/Telugu fridge sheets, and QR-linked mobile patient audio pages.
 
----
+## Technology Stack
 
-## 2. Key Features
+| Layer | Technologies |
+| **Frontend** | React, TypeScript, Vite |
+| **Backend** | Python, FastAPI |
+| **Care-plan engine** | Python, structured extraction and validation |
+| **Data processing** | Pandas, NumPy |
+| **Document processing** | PDF.js, Tesseract.js, pypdf |
+| **Audio generation** | Edge TTS, browser speech fallback |
+| **Printable documents** | ReportLab |
+| **API testing** | Python unittest |
 
-- **Deterministic, Local-First Clinical Extraction Engine** (`FULL_CODE/engine/parser.py`):
-  - Parses tables, terse brand-heavy notes, slot notation (`1-0-1`, `½-0-½`), narrative English, and mixed generic/brand discharge lists.
-  - Handles hard regimens: split insulin doses, steroid tapers, half tablets, SOS indications and daily maximums, weekly doses, inhalers/eye drops/sublingual tablets, `"STOP"` lines, `"Continue previous medications"` statements, and Indian day-first date formats (`DD/MM/YYYY`, `DD-Mar-26`, `DD.MM.YYYY`, `12th March 2026`).
-  - Separates hospital-course IV/inpatient drugs from take-home discharge medicines so inpatient-only drugs are never prescribed for home use.
-  - Maps Indian brand names and aliases to canonical generic names via `drug_reference.csv` and expands abbreviations via `abbreviation_glossary.csv`.
-- **Plain-Language English Generation & Readability Scoring** (`FULL_CODE/engine/care_plan.py`):
-  - Rewrites clinical phrases into simple, short patient-facing sentences (mean Flesch-Kincaid Grade **`4.08`** on `dev` and **`4.06`** on `test`).
-  - Keeps copy-share well below the organiser's 50% threshold using safe plain-language rewrites.
-- **Bilingual Telugu (`te`) Translation & Localized Sheet View** (`FULL_CODE/engine/telugu.py`):
-  - Produces natural Telugu care plans while keeping medicine names, doses, numbers, and ISO dates in Latin script with Western digits to satisfy `evaluate.py`'s faithfulness and script checks.
-  - Also constructs a localized Telugu view (`localized_te`) for the 2-sided A4 care sheet.
-- **Pre-Flight Faithfulness, Copy-Guard & Schema Validator** (`FULL_CODE/engine/faithfulness.py`):
-  - Audits every output for dropped/invented/altered medicines, missing doses/frequencies, date mismatches, ambiguous regimens, 4-word shingle copy share, Telugu native-script share/function-word/length checks, and strict `H2_predictions.jsonl` schema compliance.
-- **Document Intake & OCR** (`FULL_CODE/backend/ocr.py`, `FULL_CODE/frontend/src/ocrClient.ts`):
-  - Digital PDF text extraction via `pypdf` (server) and `pdfjs-dist` (browser).
-  - Scanned PDF rendering (`pdfjs-dist`) and image OCR via `Tesseract.js` directly in the browser (no external API key required).
-  - Optional server-side Tesseract CLI detection (`shutil.which("tesseract")`) and optional Gemini Vision OCR fallback (`gemini-2.0-flash`) only when `GEMINI_API_KEY` is explicitly set.
-- **Role-Separated Clinical & Pharmacy Workflow** (`FULL_CODE/backend/auth.py`, `FULL_CODE/backend/db.py`):
-  - HMAC-SHA256 signed Bearer tokens (`12 h` TTL) enforcing separate `clinician` and `pharmacist` roles.
-  - Clinicians edit/approve care plans (edits re-run schema validation and faithfulness audit).
-  - Pharmacists verify dispensed items, confirm strength/packaging, escalate ambiguities back to clinicians, and upload optional packaging photos (or mark `not_available`). Photos are exposed on the public QR page **only after** pharmacist confirmation.
-- **Printable 2-Sided A4 Care Sheet & QR Mobile Audio Page** (`A4CareSheet.tsx`, `PatientAudioPage.tsx`, `backend/audio.py`):
-  - Generates scannable QR codes pointing to `/care/<patient_token>` (without exposing UHID, IP number, or internal staff notes).
-  - Supports English (`en-IN-NeerjaNeural`) and Telugu (`te-IN-ShrutiNeural`) neural MP3 synthesis via `edge-tts` with SHA-256 disk caching, asyncio per-key locks, and HTTP byte-range streaming (`Accept-Ranges: bytes`).
-  - Falls back to browser `window.speechSynthesis` when offline (only if the patient's device OS has a local `en` or `te-IN` voice installed).
+## 2. Repository Structure
 
----
-
-## 3. Repository Structure
+The submitted repository follows the required organiser structure.
 
 ```text
 ZE2K26331_H2/
-├── .gitignore                        # Excludes data/, models/, .env, .venv/, node_modules/, storage/, caches
-├── README.md                         # Project documentation and setup guide
+│
+├── README.md
+├── .gitignore
+│
 ├── submission/
-│   └── H2_predictions.jsonl          # Official 300-row test prediction file (UTF-8, Telugu 'te')
+│   └── H2_predictions.jsonl
+│
 └── FULL_CODE/
-    ├── PACK_README.md                # Preserved original organiser pack README
-    ├── requirements.txt              # Python dependencies
-    ├── engine/                       # Standalone extraction, EN/TE generation & audit engine
-    │   ├── __init__.py
-    │   ├── resources.py              # Loads drug_reference.csv & abbreviation_glossary.csv
-    │   ├── parser.py                 # Discharge summary parser & date normalizer
-    │   ├── care_plan.py              # Plain-English care plan & Flesch-Kincaid grade
-    │   ├── telugu.py                 # Telugu (te) renderer & localized A4 sheet builder
-    │   ├── faithfulness.py           # Pre-flight audit, copy-guard, script-guard & schema checks
-    │   └── pipeline.py               # End-to-end CarePlanPipeline orchestrator
-    ├── scripts/
-    │   ├── generate_submission.py    # CLI to generate dev/test JSONL & invoke evaluate.py
-    │   └── inspect_telugu.py         # Prints sample Telugu outputs across representative cases
-    ├── tests/
-    │   ├── test_engine.py            # 20 unit & faithfulness mutation tests
-    │   └── test_backend.py           # 11 HTTP API, OCR, role-separation & QR/audio integration tests
+    │
     ├── backend/
-    │   ├── __init__.py
-    │   ├── config.py                 # Env-driven runtime settings, LAN IP detection & HMAC key
-    │   ├── auth.py                   # PIN login & HMAC-SHA256 role-separated auth
-    │   ├── db.py                     # SQLite schema & persistence layer (care_records, verifications, audit_events)
-    │   ├── ocr.py                    # pypdf digital PDF extraction, optional Tesseract CLI / Gemini fallback
-    │   ├── audio.py                  # edge-tts EN/TE MP3 synthesis, caching & capability reporting
-    │   └── app.py                    # FastAPI app serving /api/* and built React SPA
-    └── frontend/                     # React 19 + TypeScript + Vite 6 + Tailwind CSS v4 app
-        ├── index.html
-        ├── package.json
-        ├── package-lock.json
-        ├── tsconfig.json
-        ├── vite.config.ts            # Dev server on :5173 with /api proxy to :8000
-        └── src/
-            ├── main.tsx
-            ├── index.css
-            ├── App.tsx               # App shell, staff session state & /care/<token> route
-            ├── ocrClient.ts          # Browser pdfjs-dist + Tesseract.js OCR client
-            ├── types.ts              # Shared TypeScript interfaces
-            ├── vite-env.d.ts
-            ├── assets/medical-bg.jpg
-            └── components/
-                ├── IntakeWorkspace.tsx     # Paste / dataset picker / PDF & image upload
-                ├── ReviewWorkspace.tsx     # Clinician editing/approval & pharmacist verification
-                ├── A4CareSheet.tsx         # 2-sided printable English + Telugu fridge sheet + QR
-                ├── PatientAudioPage.tsx    # Public mobile /care/<token> view with EN/TE audio
-                ├── CompetitionPanel.tsx    # Displays submission status & dev score summary
-                └── ui/DesignSystem.tsx     # Shared UI primitives
+    │   ├── app.py
+    │   ├── audio.py
+    │   ├── auth.py
+    │   ├── config.py
+    │   ├── db.py
+    │   └── ocr.py
+    │
+    ├── engine/
+    │   ├── care_plan.py
+    │   ├── faithfulness.py
+    │   ├── parser.py
+    │   ├── pipeline.py
+    │   ├── resources.py
+    │   └── telugu.py
+    │
+    ├── frontend/
+    │   ├── src/
+    │   ├── package.json
+    │   ├── package-lock.json
+    │   └── vite.config.ts
+    │
+    ├── scripts/
+    │   ├── generate_submission.py
+    │   └── inspect_telugu.py
+    │
+    ├── tests/
+    │   ├── test_backend.py
+    │   └── test_engine.py
+    │
+    └── requirements.txt
 ```
+
+The `submission/` directory contains the final prediction file required by the competition.
+
+The `FULL_CODE/` directory contains the application, care-plan engine, scripts, and tests.
 
 ---
 
-## 4. System Architecture & End-to-End Workflow
+## 3. Prerequisites
+
+Install the following software before running the project.
+
+| Software | Recommended version           |
+| -------- | ----------------------------- |
+| Python   | 3.12 or newer                 |
+| Node.js  | 20 or newer (LTS recommended) |
+| npm      | Version bundled with Node.js  |
+| Git      | Latest stable version         |
+| VS Code  | Optional, recommended         |
+
+No separately downloaded machine-learning model weights are required by the current core pipeline.
+
+---
+
+## 4. Download the Project
+
+Clone the repository:
+
+```bash
+git clone git clone https://github.com/bachu-sanjana/ZE2K26331_H2.git
+```
+
+Navigate into the project:
+
+```bash
+cd ZE2K26331_H2
+```
+
+Alternatively, extract the submitted ZIP and open the extracted project folder in VS Code.
+
+All commands below assume the terminal is opened at the project root, where `README.md`, `FULL_CODE/`, and `submission/` are located.
+
+---
+
+## 5. Prepare the Competition Dataset
+
+The organiser-provided dataset is required to run the care-plan engine, tests, evaluation, and prediction-generation scripts.
+
+**The competition dataset must be kept separately from the submitted project ZIP.**
+
+### Step 1: Extract the organiser's competition ZIP
+
+Extract the organiser-provided `H2_Discharge_Summary_to_Care_Plan.zip` into a separate directory.
+
+For example:
 
 ```text
-  [Discharge Summary: Text / Digital PDF / Scanned PDF / Image]
-                               │
-           (pypdf server extraction OR pdfjs-dist + Tesseract.js browser OCR)
-                               ▼
-              ┌─────────────────────────────────┐
-              │   FULL_CODE/engine/pipeline.py  │
-              │  1. MedicalResources (CSV refs) │
-              │  2. DischargeSummaryParser      │
-              │  3. build_care_plan_payload (EN)│
-              │  4. render_telugu_care_plan (TE)│
-              │  5. run_faithfulness_audit      │
-              └──────────┬─────────────┬────────┘
-                         │             │
-        CLI batch mode   │             │  FastAPI web mode
-                         ▼             ▼
-         submission/H2_predictions.jsonl   SQLite (care_plans.db)
-                                              │
-                         ┌────────────────────┴────────────────────┐
-                         ▼                                         ▼
-              Clinician Review (DOC2026)              Pharmacist Verification (PHARM2026)
-              - Edit/re-audit care plan               - Verify dispensed items & strength
-              - Approve / request revision            - Optional packaging photo / Not Available
-              - Flag ambiguities handled              - Escalate clinical ambiguity
-                         └────────────────────┬────────────────────┘
-                                              ▼
-                       Printable 2-Sided A4 Care Sheet + QR Code
-                                              │
-                                              ▼
-                    Public Mobile Route: /care/<patient_token>
-                    - No UHID/IP/internal notes exposed
-                    - Verified medicine photos only
-                    - EN/TE neural MP3 audio (edge-tts) + device TTS fallback
+H2_Discharge_Summary_to_Care_Plan/
+│
+├── evaluate.py
+├── README.md
+│
+└── data/
+    ├── abbreviation_glossary.csv
+    ├── drug_reference.csv
+    ├── summaries.jsonl
+    ├── dev_ids.csv
+    ├── test_ids.csv
+    ├── dev_fact_key.jsonl
+    ├── splits.csv
+    │
+    ├── summaries/
+    └── gold_examples/
 ```
 
----
+The exact organiser-provided files should be preserved.
 
-## 5. Technologies, Frameworks & AI/ML Roles
+### Step 2: Configure the dataset location
 
-### Backend & Competition Engine (Python)
-| Component | Library / Tool | Actual Role in Codebase |
-|---|---|---|
-| Core parsing & rules engine | Pure Python + `pandas`, `numpy`, `python-dateutil` | Deterministic rule-based clinical extraction, brand-to-generic lookup, date normalization, EN/TE rendering, Flesch-Kincaid scoring, and faithfulness auditing (no external LLM required) |
-| Web API | `fastapi`, `uvicorn`, `pydantic`, `python-multipart` | REST API, request validation, file uploads, CORS, static SPA hosting |
-| Database | Python `sqlite3` | Local persistence for `care_records`, `medicine_verifications`, and `audit_events` |
-| PDF & image handling | `pypdf`, `pillow`, `qrcode`, `reportlab` | Digital PDF text layer extraction, image normalization/resizing, QR PNG generation |
-| Neural TTS | `edge-tts` (`en-IN-NeerjaNeural`, `te-IN-ShrutiNeural`) | On-demand and pre-warmed MP3 synthesis for patient QR pages (requires internet on server host) |
-| Optional Vision OCR | `requests` (with `GEMINI_API_KEY` -> `gemini-2.0-flash`) | Optional fallback **only** when server-side image upload occurs without browser OCR or native `tesseract` binary |
+Set the `H2_DATA_DIR` environment variable to the absolute path of the extracted `data/` directory.
 
-### Frontend / Demo Application (TypeScript / React)
-| Component | Library / Tool | Actual Role in Codebase |
-|---|---|---|
-| UI framework | `react` 19, `react-dom` 19, `typescript` ~5.7 | Workspace tabs, A4 printable care sheet, mobile `/care/<token>` audio view |
-| Build & styling | `vite` 6, `tailwindcss` v4 (`@tailwindcss/vite`), `lucide-react` | Production bundle served by FastAPI (`dist/`) and icon system |
-| Browser OCR & PDF | `pdfjs-dist` ^4.10.38, `tesseract.js` ^5.1.1 | Client-side PDF text extraction, scanned PDF canvas rendering, and local English OCR |
+**Windows PowerShell:**
 
-### Note on ML / Model Weights
-This solution is **local-first and deterministic**: there are **no large downloaded model weights** required for the competition pipeline (`submission/H2_predictions.jsonl`), English/Telugu generation, faithfulness auditing, or digital PDF parsing.
-- `Tesseract.js` downloads its standard English OCR language data on first browser OCR run.
-- `edge-tts` streams from Microsoft Edge's online neural TTS service (`en-IN-NeerjaNeural` / `te-IN-ShrutiNeural`) when internet access is available.
-- `gemini-2.0-flash` is strictly an optional server-side OCR fallback used only if `GEMINI_API_KEY` is configured.
+```powershell
+$env:H2_DATA_DIR = "C:\path\to\H2_Discharge_Summary_to_Care_Plan\data"
+```
 
----
+Replace the example path with the actual location on your computer.
 
-## 6. REST API Endpoints (`FULL_CODE/backend/app.py`)
+Verify the configuration:
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| `GET` | `/api/health` | Public | Server status, resolved `data_dir`, TTS capabilities, optional LLM flag |
-| `POST` | `/api/auth/login` | Public | Staff PIN login returning HMAC-signed Bearer token (`clinician` / `pharmacist`) |
-| `GET` | `/api/dataset/summaries` | Public | Browse/search organiser `dev`, `test`, or `unlabelled` summaries |
-| `POST` | `/api/intake/text` | Public | Process pasted discharge summary text and persist care record |
-| `POST` | `/api/intake/file` | Public | Upload PDF/image/text (accepts optional browser `ocr_text`; falls back to `pypdf`, local `tesseract`, or optional Gemini Vision) |
-| `GET` | `/api/records` | Staff | List all stored care records with QR URLs and `localized_te` |
-| `GET` | `/api/records/{rec_id}` | Staff | Fetch a single care record |
-| `PATCH` | `/api/records/{rec_id}/care-plan` | Clinician | Edit `care_plan`, English text, and Telugu translation; re-runs schema & faithfulness audit |
-| `POST` | `/api/records/{rec_id}/clinician-approve` | Clinician | Mark record `approved` or `needs_revision` with optional note |
-| `POST` | `/api/records/{rec_id}/flag-clinical` | Pharmacist | Escalate clinical ambiguity back to clinician review |
-| `POST` | `/api/records/{rec_id}/medicines/{med_index}/verify` | Pharmacist | Confirm dispensed pack/strength, upload optional packaging photo, or set `photo_status` (`uploaded`/`not_available`/`pending`) |
-| `POST` | `/api/records/{rec_id}/pharmacy-verify` | Pharmacist | Finalize pharmacy verification once every medicine is verified with photo or `not_available` |
-| `GET` | `/api/records/{rec_id}/qr.png` | Staff | Generate QR PNG linking to `/care/<patient_token>` |
-| `GET` | `/api/staff/photos/{filename}` | Staff | Serve stored packaging photo to authenticated staff |
-| `GET` | `/api/public/care/{token}` | Public (token) | Privacy-safe patient care plan (no UHID/IP/internal notes; only verified photos) and audio pre-warm |
-| `GET` | `/api/public/care/{token}/qr.png` | Public (token) | Public QR code PNG for the token |
-| `GET` | `/api/public/care/{token}/photos/{filename}` | Public (token) | Serve pharmacist-verified packaging photo for the token |
-| `GET`/`HEAD` | `/api/public/care/{token}/audio?lang=en\|te` | Public (token) | Stream cached/synthesized EN or TE MP3 with `Accept-Ranges: bytes` |
-| `GET` | `/api/competition/status` | Public | Report `submission/H2_predictions.jsonl` row count and `score.json` summary (if present) |
-| `GET` | `/{full_path:path}` | Public | Serves built React SPA (`FULL_CODE/frontend/dist/index.html`) when built |
+```powershell
+echo $env:H2_DATA_DIR
+```
+
+Check that the required resource files are available:
+
+```powershell
+Test-Path "$env:H2_DATA_DIR\drug_reference.csv"
+Test-Path "$env:H2_DATA_DIR\abbreviation_glossary.csv"
+```
+
+Both commands should return `True`.
+
+**Important:** Set this environment variable again whenever you open a new PowerShell terminal. It is a session-level setting.
 
 ---
 
-## 7. Installation & Setup
+## 6. Install Backend Dependencies
 
-### Prerequisites
-- **Python:** 3.12+ recommended (verified on **Python 3.14.2**)
-- **Node.js:** 20+ recommended (verified on **Node v24.21.0** / `npm 11.19.0`)
+From the project root, create a Python virtual environment:
 
-### 1. Place the Organiser Dataset
-Datasets are excluded from Git per hackathon rules. Extract the H2 organiser pack so `data/` contains `drug_reference.csv`, `abbreviation_glossary.csv`, `summaries.jsonl`, `splits.csv`, `dev_ids.csv`, `test_ids.csv`, and `dev_fact_key.jsonl`:
-
-- Place it at `./data/`, **or**
-- Place the full pack folder at `./H2_Discharge_Summary_to_Care_Plan/H2_Discharge_Summary_to_Care_Plan/data/`, **or**
-- Point `H2_DATA_DIR` to the `data/` directory:
-  ```powershell
-  # Windows PowerShell
-  $env:H2_DATA_DIR = "C:\path\to\H2_Discharge_Summary_to_Care_Plan\data"
-  ```
-  ```bash
-  # macOS / Linux
-  export H2_DATA_DIR="/path/to/H2_Discharge_Summary_to_Care_Plan/data"
-  ```
-
-`FULL_CODE/engine/resources.py` checks `--data_dir`, `H2_DATA_DIR`, `./data/`, and `./H2_Discharge_Summary_to_Care_Plan/...` automatically.
-
-### 2. Install Python Dependencies
 ```bash
+python -m venv .venv
+```
+
+Activate it.
+
+**Windows PowerShell:**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks activation, use:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+Install the Python dependencies:
+
+```bash
+python -m pip install --upgrade pip
 python -m pip install -r FULL_CODE/requirements.txt
 ```
-*(If multiple Python versions are installed on Windows, use `py -3.14 -m pip install -r FULL_CODE/requirements.txt`.)*
 
-### 3. Install & Build the Frontend
-```bash
-cd FULL_CODE/frontend
-npm install
-npm run build
-cd ../..
-```
-
-### 4. Environment Variables (Optional)
-All settings have safe local-first defaults. Configure via environment variables before launching the backend:
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `H2_DATA_DIR` | auto-detected | Path to organiser `data/` folder |
-| `H2_STORAGE_DIR` | `FULL_CODE/backend/storage` | Location for SQLite DB, packaging photos, audio cache, and generated `.secret_key` |
-| `H2_CLINICIAN_PIN` | `DOC2026` | Demo PIN for clinician role sign-in (override in production) |
-| `H2_PHARMACIST_PIN` | `PHARM2026` | Demo PIN for pharmacist role sign-in (override in production) |
-| `H2_PUBLIC_BASE_URL` | auto (request host / LAN IP) | Base URL encoded into patient QR codes (`/care/<token>`) |
-| `H2_LAN_IP` | auto-detected | Explicit LAN IPv4 override for mobile QR scanning |
-| `H2_ALLOWED_ORIGINS` | localhost + LAN IP | Comma-separated extra CORS origins |
-| `H2_SECRET_KEY` | generated in `storage/.secret_key` | HMAC-SHA256 signing key for staff session tokens |
-| `GEMINI_API_KEY` | unset (optional) | Enables optional server-side `gemini-2.0-flash` Vision OCR fallback for uploaded images |
+The dependencies include FastAPI, Uvicorn, Pandas, NumPy, Pillow, ReportLab, pypdf, Edge TTS, and other required packages.
 
 ---
 
-## 8. Running the Application
+## 7. Install Frontend Dependencies
 
-### Start the Backend + Built Frontend (Recommended)
-```bash
-python -m uvicorn backend.app:app --app-dir FULL_CODE --host 0.0.0.0 --port 8000
-```
-Open `http://127.0.0.1:8000` in your browser.  
-For mobile QR scanning over local Wi-Fi, set `H2_PUBLIC_BASE_URL=http://<YOUR_LAN_IP>:8000` before starting the server.
+Open a terminal at the project root and execute:
 
-### Optional Frontend Dev Server (Hot Reload)
-Run FastAPI on port `8000` in one terminal, and in another:
 ```bash
 cd FULL_CODE/frontend
+npm ci
+```
+
+This installs the exact frontend dependency versions specified in `package-lock.json`.
+
+### Build the frontend for production
+
+```bash
+npm run build
+```
+
+The production files are generated in:
+
+```text
+FULL_CODE/frontend/dist/
+```
+
+A successful build confirms that the TypeScript compilation and Vite production build have completed.
+
+### Run the frontend in development mode
+
+```bash
 npm run dev
 ```
-Open `http://127.0.0.1:5173` (Vite proxies `/api/*` to `http://127.0.0.1:8000`).
+
+Vite normally starts the application at:
+
+```text
+http://localhost:5173
+```
+
+Keep this terminal running while using the development frontend.
+
+The Vite development server forwards `/api` requests to the backend at `http://127.0.0.1:8000`.
 
 ---
 
-## 9. Generating `submission/H2_predictions.jsonl` & Running Evaluation
+## 8. Start the Backend API
 
-1. **Generate `dev` predictions and score with official `evaluate.py`:**
-   ```bash
-   python FULL_CODE/scripts/generate_submission.py --split dev --evaluate
-   ```
-2. **Generate `submission/H2_predictions.jsonl` for the 300 `test` summaries:**
-   ```bash
-   python FULL_CODE/scripts/generate_submission.py --split test
-   ```
-3. **Inspect representative Telugu (`te`) outputs:**
-   ```bash
-   python FULL_CODE/scripts/inspect_telugu.py
-   ```
+Open a separate terminal at the project root.
 
-### Verified Development Evaluation (`evaluate.py` on 200 `dev` summaries)
-- **Primary Score:** `1.0000` (`200 / 200` scored)
-- **Structured Score (before / after penalties):** `1.0000` / `1.0000`
-- **Mean Text Score (EN + TE):** `1.0000`
-- **Medicine Recall:** `1.0000` (`0` dropped, `0` invented)
-- **Dose / Frequency / Duration / Follow-up / Stop Accuracy:** `1.0000` (`0` hard penalties)
-- **Translations Failing Script Check:** `0`
-- **Pre-flight Audit Flags (`dev` & `test`):** `0`
-- **Mean Readability (Flesch-Kincaid Grade, reported, not scored):** `4.08` (`dev`), `4.06` (`test`, range `2.68`–`5.85`)
+Make sure the competition dataset path is configured in that terminal.
 
-### Verified `submission/H2_predictions.jsonl`
-- **Rows:** `300` (exact match to `data/test_ids.csv`, `0` missing, `0` duplicate, `0` extra)
-- **Format:** Valid UTF-8 JSONL, one JSON object per line, all required keys/types, valid ISO `YYYY-MM-DD` dates, within length limits, `language_code = "te"`
-- **Reproducibility:** Freshly regenerated `test` output matches the committed `submission/H2_predictions.jsonl` byte-for-byte (`SHA-256: 42688E3D6AC5A27942D0D9D931E7E78CADAACDBA0A68E0289B4F3F4CBDD28B1E`)
+Start the FastAPI backend:
 
-*(Hidden test references are unavailable and were never inspected or used for tuning.)*
+```bash
+python -m uvicorn backend.app:app --app-dir FULL_CODE --host 127.0.0.1 --port 8000
+```
 
----
+The backend runs at:
 
-## 10. Running Automated Tests
+```text
+http://127.0.0.1:8000
+```
 
-Build the frontend first (`npm install && npm run build` in `FULL_CODE/frontend`) so `test_digital_pdf_intake_and_spa_serving` can verify SPA serving at `/`:
+## 9. Run Automated Tests
+
+The project includes separate test suites for the care-plan engine and backend API.
+
+Before running tests, ensure:
+
+- Python dependencies are installed.
+- `H2_DATA_DIR` points to the extracted organiser dataset.
+- The required dataset files are available.
+
+### Run engine tests
+
+```bash
+python -m unittest discover -s FULL_CODE/tests -p "test_engine.py" -v
+```
+
+### Run backend tests
+
+```bash
+python -m unittest discover -s FULL_CODE/tests -p "test_backend.py" -v
+```
+
+### Run the complete test suite
 
 ```bash
 python -m unittest discover -s FULL_CODE/tests -v
 ```
-Verified on Python 3.14.2: **`31 / 31` tests passing** (`20` engine/faithfulness/OCR unit tests + `11` end-to-end backend API, role-separation, QR security, and audio range-streaming tests).
 
-Frontend production type-check and build verification:
-```bash
-cd FULL_CODE/frontend
-npm run build
-```
-Verified with `tsc -b && vite build` (clean build, exit code `0`).
+### Locally verified test results
+
+The engine and backend test suites were independently executed successfully during project verification.
+
+| Test suite    | Passed |
+| ------------- | -----: |
+| Engine tests  |     31 |
+| Backend tests |     11 |
+| Total         |     42 |
+
+These results describe the local verification run. Re-run the commands above after installing the project in a new environment.
 
 ---
 
-## 11. Limitations & Future Improvements
+## 10. Generate Development Predictions
 
-- **Online Neural TTS Dependency:** Server-side English/Telugu MP3 synthesis (`edge-tts`) requires active internet access on the host server. Fully offline Telugu playback depends on whether a `te-IN` voice is installed on the patient's device OS. A future improvement is bundling an offline neural TTS model (e.g., Indic TTS / Piper voice packs) locally.
-- **OCR Accuracy on Handwritten Notes:** Browser OCR (`Tesseract.js`) handles printed digital and clean scanned discharge summaries well, but cursive handwriting or skewed/low-light photos still require clinician review and correction before approval.
-- **Rule-Based Coverage Beyond Pack Drug/Abbreviation Lists:** The engine relies on `drug_reference.csv` and `abbreviation_glossary.csv` for canonical mappings; unseen hospital abbreviations or novel drug brands are flagged by the faithfulness audit for clinician review rather than guessed.
-- **Production Auth & Storage Hardening:** Default demo PINs (`DOC2026`, `PHARM2026`) and local SQLite storage are suitable for hackathon demos; hospital deployment would require SSO/RBAC identity integration, encrypted PostgreSQL storage, TLS termination, and HIPAA/DPDP-compliant retention policies.
-- **Additional Indian Languages:** Currently outputs Telugu (`te`) in addition to English; the renderer architecture (`FULL_CODE/engine/telugu.py`) can be extended to additional scheduled Indian languages (`hi`, `ta`, `kn`, `ml`, etc.).
+The project includes a script to generate predictions using the organiser's development split.
+
+From the project root:
+
+```bash
+python FULL_CODE/scripts/generate_submission.py --split dev
+```
+
+To generate development predictions and run the organiser's official evaluator:
+
+```bash
+python FULL_CODE/scripts/generate_submission.py --split dev --evaluate
+```
+
+The development predictions are written to:
+
+```text
+dev_predictions.jsonl
+```
+
+The evaluation report is written to:
+
+```text
+score.json
+```
+
+The evaluator is located in the extracted organiser competition pack. Keep that pack in its original structure so the script can locate `evaluate.py` and the development reference files.
+
+The development split is intended for evaluation and validation, not as the final competition submission.
+
+---
+
+## 11. Generate the Final Test Predictions
+
+To generate predictions for the organiser's test split, execute:
+
+```bash
+python FULL_CODE/scripts/generate_submission.py --split test
+```
+
+The generated file is written to:
+
+```text
+submission/H2_predictions.jsonl
+```
+
+This is the required competition submission file.
+
+The script reads the test summary IDs from the organiser's `test_ids.csv` and generates one prediction record for each selected summary.
+
+**Do not manually replace the final test predictions with development predictions.**
+
+---
+
+## 12. Submission File Requirements
+
+The final submission must be:
+
+```text
+submission/H2_predictions.jsonl
+```
+
+It must satisfy the organiser's JSONL format requirements:
+
+1. One JSON object per physical line.
+2. One prediction record for every `summary_id` in `data/test_ids.csv`.
+3. Each JSON object must remain on a single line.
+4. No duplicate test IDs.
+5. No missing test IDs.
+6. No additional non-JSON text or explanatory lines.
+
+Missing test summaries receive zero for those records under the competition scoring rules. Extra IDs are ignored.
+
+The organiser's `evaluate.py` evaluates the prediction file. The patient-facing fridge sheet is not scored by this evaluator; it is demonstrated and judged separately.
+
+---
+
+## 13. Optional Audio and OCR Dependencies
+
+Some application features use additional resources.
+
+### OCR
+
+- Digital PDF text extraction uses pypdf in the backend.
+- The frontend uses PDF.js for PDF processing.
+- Image OCR uses Tesseract.js in the frontend.
+- The backend can use a locally installed Tesseract executable when available.
+- Gemini Vision OCR can be configured as an optional fallback using an API key.
+
+### Audio
+
+The application uses Edge TTS for generated audio.
+
+Configured voices include:
+
+- English: `en-IN-NeerjaNeural`
+- Telugu: `te-IN-ShrutiNeural`
+
+Edge TTS requires an active internet connection.
+
+The browser speech fallback depends on the voices installed and supported by the user's device.
+
+These optional services are not required to generate the core JSONL competition predictions.
+
+---
+
+## 14. Environment Configuration
+
+The backend supports the following environment variables:
+
+| Variable             | Purpose                                              |
+| -------------------- | ---------------------------------------------------- |
+| `H2_DATA_DIR`        | Location of the organiser's extracted data directory |
+| `H2_STORAGE_DIR`     | Backend runtime storage directory                    |
+| `H2_SECRET_KEY`      | Application secret key                               |
+| `H2_CLINICIAN_PIN`   | Clinician access PIN                                 |
+| `H2_PHARMACIST_PIN`  | Pharmacist access PIN                                |
+| `H2_PUBLIC_BASE_URL` | Public application base URL for generated links      |
+| `H2_LAN_IP`          | LAN address configuration                            |
+| `H2_ALLOWED_ORIGINS` | Allowed frontend origins                             |
+| `GEMINI_API_KEY`     | Optional Gemini Vision OCR configuration             |
+
+Do not commit API keys, private credentials, or `.env` files to GitHub.
+
+For a local demo, configure suitable clinician and pharmacist credentials before sharing access.
+
+---
+
+## 15. Runtime Files and Data Privacy
+
+Runtime application data is stored separately from the competition submission.
+
+The project may create application storage files, database files, generated documents, and temporary processing files while running.
+
+These files are not part of the required prediction submission.
+
+The organiser's dataset, downloaded models (if introduced in a future version), virtual environments, dependency folders, and private credentials must not be included in the final ZIP.
+
+---
+
+## 16. Clinical Safety and Limitations
+
+This application is a clinician-assisting prototype developed for the HC-02 challenge.
+
+- Generated instructions must be reviewed by authorised clinical staff.
+- Medication names, doses, frequencies, durations, and stop instructions must be checked against the original discharge summary.
+- Uncertain or missing information should be flagged for human review rather than guessed.
+- Patient-facing translations should be checked for clinical accuracy and clarity.
+- Audio and OCR output may contain recognition errors and require verification.
+- The system must not be used as a substitute for professional medical advice or emergency care.
+
+---
