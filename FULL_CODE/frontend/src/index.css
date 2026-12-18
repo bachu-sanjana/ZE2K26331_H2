@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --cp-primary: #16834B;
+    --cp-primary-hover: #167D48;
+    --cp-bg: #E4F5F3;
+    --cp-surface: #FFFFFF;
+    --cp-text: #24352B;
+    --cp-muted: #718078;
+    --cp-border: #CFE5DF;
+  }
+
+  body {
+    font-family: Arial, "Segoe UI", system-ui, -apple-system, sans-serif;
+    background-color: var(--cp-bg);
+    color: var(--cp-text);
+    line-height: 1.5;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-sheet-wrapper {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .a4-page {
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+
+  .a4-page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+}

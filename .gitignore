@@ -1,0 +1,38 @@
+# Organiser dataset, models, local environments, and secrets
+data/
+models/
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# OS, editor, and log clutter
+.DS_Store
+Thumbs.db
+*.log
+
+# Local organiser pack files kept outside Git
+H2_Discharge_Summary_to_Care_Plan/
+problem statement.txt.txt
+prototype guidelines.txt.txt
+
+# Local evaluation outputs, runtime storage, build artifacts, and archives
+dev_predictions.jsonl
+score.json
+FULL_CODE/backend/storage/
+FULL_CODE/frontend/dist/
+*.tsbuildinfo
+*.db
+*.sqlite3
+*.zip
+
+# IMPORTANT: keep the official submission file tracked
+!submission/
+!submission/H2_predictions.jsonl
